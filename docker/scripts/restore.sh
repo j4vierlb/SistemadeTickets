@@ -7,8 +7,13 @@
 set -euo pipefail
 
 file="${1:?Uso: restore.sh <archivo.dump> [nombre_bd_destino]}"
+# La ruta del respaldo se resuelve antes de cambiar de directorio.
+[ -f "$file" ] && file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
 target="${2:-helpdesk_restore}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
+
+# Se ejecuta siempre desde la raíz del repo, sin importar desde dónde se llame.
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 [ -f "$file" ] || { echo "No existe el archivo: $file" >&2; exit 1; }
 [[ "$target" =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "Nombre de BD inválido: $target" >&2; exit 1; }

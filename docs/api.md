@@ -4,19 +4,27 @@ Todas las rutas llevan el prefijo `/api` (el que Nginx redirige al backend). Sin
 
 Errores comunes a todos los endpoints protegidos: `401` (sin sesión válida), `403` (rol no permitido), `429` (rate limit), `500` (error interno, sin detalles).
 
+Formato único de error (lo produce un filtro global): `{ "statusCode": 400, "error": "BAD_REQUEST", "message": "..." | ["..."] }`. En producción un `500` siempre responde un mensaje genérico; el detalle solo queda en el log del servidor.
+
+Autenticación: `Authorization: Bearer <accessToken>` (JWT, 15 min). El refresh token viaja **solo** en la cookie `refresh_token` (httpOnly, SameSite=Strict, Secure en producción, `Path=/api/auth`) y nunca en el cuerpo de la respuesta.
+
+Rutas fuera del prefijo `/api`: `GET /health`.
+
 Recursos ajenos a los que el usuario no tiene acceso responden `404` (no `403`), para no revelar que existen.
 
 ## Auth
 
 | Método | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|---|
-| POST | `/auth/register` | Público | 201 | 400, 409 (email ya existe) |
-| POST | `/auth/login` | Público | 200 (access token en body, refresh en cookie httpOnly) | 400, 401 (mensaje genérico), 429 |
-| POST | `/auth/refresh` | Cookie de refresh | 200 (rota el refresh) | 401 |
-| POST | `/auth/logout` | Autenticado | 204 (revoca el refresh) | 401 |
+| POST | `/auth/register` | Público (5 por hora y por IP) | 201 (perfil, sin hash) | 400, 409 (email ya existe), 429 |
+| POST | `/auth/login` | Público (5 por minuto y por IP) | 200 (access token en body, refresh en cookie httpOnly) | 400, 401 (mensaje genérico, también si la cuenta está bloqueada), 429 |
+| POST | `/auth/refresh` | Cookie de refresh (20 por minuto) | 200 (rota el refresh: el anterior queda inutilizable) | 401, 429 |
+| POST | `/auth/logout` | Cookie de refresh, sin access token | 204 (revoca el refresh; idempotente) | — |
 | GET | `/auth/me` | Autenticado | 200 | 401 |
 
-Registro público (decidido): cualquier persona puede crear su cuenta. El rol es siempre `USER`, lo fija el servidor (el body no lo acepta) y la ruta lleva rate limit estricto.
+Registro público (decidido): cualquier persona puede crear su cuenta. El rol es siempre `USER`, lo fija el servidor (enviar `role` en el body responde `400`) y la ruta lleva rate limit estricto.
+
+Política de contraseña: de 10 a 128 caracteres, con al menos una letra y un número. Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Reusar un refresh token ya utilizado se trata como robo y revoca todas las sesiones de ese usuario.
 
 ## Users
 
@@ -59,4 +67,4 @@ Transiciones de estado válidas: `OPEN → IN_PROGRESS → RESOLVED → CLOSED`,
 | Método | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|---|
 | GET | `/dashboard/metrics` (por estado, por prioridad, tiempo promedio de resolución) | ADMIN (global), TECHNICIAN (sus tickets) | 200 | 403 para USER |
-| GET | `/health` | Público | 200 | 503 |
+| GET | `/health` (fuera de `/api`, sin rate limit) | Público | 200 `{"status":"ok"}` | 503 (BD caída, sin detalles) |

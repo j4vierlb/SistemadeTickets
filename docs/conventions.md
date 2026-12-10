@@ -52,3 +52,11 @@ Reglas: un commit = un cambio lógico; descripción de 72 caracteres o menos; nu
 ## Decisión tomada: GitHub Flow en vez de GitFlow
 
 GitFlow (con `develop`, `release/*`, `hotfix/*`) sirve para equipos con versiones que conviven. Aquí hay una sola persona y un solo entorno de producción, así que se descartó por exceso de ceremonia.
+
+## Notas técnicas del backend (NestJS 12)
+
+- El proyecto es **ESM**: los imports relativos terminan en `.js` (`import { X } from './x.js'`) y no existe `__dirname` (se usa `import.meta.dirname`).
+- Los tests usan **Vitest** (`vi.fn()` en lugar de `jest.fn()`); la sintaxis `describe/it/expect` y Supertest son los mismos que en Jest.
+- Tres scripts que el CI exige de cada proyecto: `lint`, `test:ci` y `build`. Los tests de integración corren con `test:e2e` contra una base `*_test`.
+- Las propiedades de relaciones entre entidades se tipan como `Relation<T>` para evitar errores de referencia circular en ESM.
+- Las variables de entorno se validan al arrancar (`validateEnv`); la app no inicia con una configuración incompleta o insegura.

@@ -1,12 +1,23 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module.js';
 import { validateEnv, type Env } from './config/env.validation.js';
 import { buildDataSourceOptions } from './database/database.options.js';
+import { HealthModule } from './health/health.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    // `load` runs when the app is created (not when this file is imported), so the
+    // environment is validated at startup and tests can set it before booting.
+    ConfigModule.forRoot({
+      isGlobal: true,
+      ignoreEnvFile: true, // variables come from the process environment (node --env-file locally)
+      load: [() => validateEnv(process.env)],
+    }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
@@ -18,6 +29,19 @@ import { buildDataSourceOptions } from './database/database.options.js';
           password: config.get('DB_APP_PASSWORD', { infer: true }),
         }),
     }),
+    // Global limit per IP; sensitive routes (login, register) set stricter ones with @Throttle().
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        throttlers: [{ ttl: 60_000, limit: 100 }],
+        skipIf: () => !config.get('THROTTLE_ENABLED', { infer: true }),
+      }),
+    }),
+    UsersModule,
+    AuthModule,
+    HealthModule,
   ],
+  // This guard is registered in the root module, so it runs before the auth guards.
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

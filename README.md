@@ -20,6 +20,16 @@ docker compose up -d --wait     # PostgreSQL con sus roles
 cd backend && npm ci
 npm run db:migrate              # esquema
 npm run db:seed                 # datos de prueba (solo desarrollo)
+npm run start:dev               # API en http://localhost:3000 (Swagger en /api/docs)
+```
+
+Pruebas:
+
+```bash
+cd backend
+npm run test:ci                 # unitarias
+npm run db:test:setup           # crea y migra la base helpdesk_test (una vez)
+npm run test:e2e                # integración contra Postgres real
 ```
 
 ## Documentación

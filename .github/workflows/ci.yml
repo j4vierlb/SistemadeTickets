@@ -39,6 +39,34 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Valores solo para este CI efímero: no son secretos reales.
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: helpdesk_test
+      POSTGRES_USER: postgres
+      POSTGRES_DB: helpdesk_test
+      PGPASSWORD: ci-superuser-password
+      DB_MIGRATOR_USER: helpdesk_migrator
+      DB_MIGRATOR_PASSWORD: ci-migrator-password
+      DB_APP_USER: helpdesk_app
+      DB_APP_PASSWORD: ci-app-password
+      JWT_ACCESS_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-superuser-password
+          POSTGRES_DB: helpdesk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,6 +80,15 @@ jobs:
       - run: npm run lint
       - run: npm run test:ci
       - run: npm run build
+      # Mismo script que inicializa la BD en desarrollo: crea los roles migrator y app con sus privilegios.
+      - name: Crear roles de la base de datos
+        run: sh ../docker/postgres/init/01-roles.sh
+        env:
+          PGHOST: localhost
+      - name: Aplicar migraciones
+        run: npm run db:migrate
+      - name: Tests de integración
+        run: npm run test:e2e
 
   frontend:
     name: Frontend (lint, test, build)
