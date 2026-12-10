@@ -2,7 +2,7 @@
 
 Aplicación web para gestionar solicitudes de soporte informático: los usuarios crean tickets, los técnicos los atienden y los administradores supervisan todo el proceso.
 
-> Estado: en desarrollo. Fases 1 (diseño y CI) y 2 (base de datos) completas.
+> Estado: en desarrollo. Fases 1 (diseño y CI), 2 (base de datos) y 3 (backend seguro) completas.
 
 ## Stack previsto
 
