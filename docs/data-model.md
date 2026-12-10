@@ -95,7 +95,7 @@ erDiagram
 | `refresh_tokens(token_hash)` único; `refresh_tokens(user_id)` | Validar y revocar tokens |
 | `tickets(status)`, `(priority)`, `(category)` | Filtros |
 | `tickets(created_by)`, `tickets(assigned_to)` | "Mis tickets" y "mis asignados" |
-| `tickets(created_at DESC)` | Orden y paginación |
+| `tickets(created_at)` | Orden y paginación (Postgres lo recorre al revés para `DESC`) |
 | `ticket_status_history(ticket_id, changed_at)` | Línea de tiempo de un ticket |
 | `comments(ticket_id, created_at)` | Comentarios en orden |
 
@@ -111,3 +111,13 @@ La búsqueda de texto parte con `ILIKE`; un índice `pg_trgm` queda como mejora 
 ## Decisión: UUID como clave primaria
 
 Se eligió UUID como única clave (en vez de `bigint` interno + `public_id`): un solo id, no adivinable, simple de explicar. Un UUID **no sustituye** la verificación de propiedad del recurso (protección contra IDOR/BOLA, Fase 3).
+
+## Roles de base de datos (mínimos privilegios)
+
+| Rol | Puede | Lo usa |
+|---|---|---|
+| `postgres` (superusuario) | Todo | Solo el script de inicialización del contenedor |
+| `helpdesk_migrator` | Dueño de la BD y del esquema: crear y alterar tablas | Solo las migraciones |
+| `helpdesk_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` sobre las tablas. **No** puede crear ni borrar tablas. En `ticket_status_history` solo `SELECT` e `INSERT` | La aplicación en ejecución |
+
+`ticket_status_history` es de solo añadir: la migración `RestrictHistoryWrites` le quita `UPDATE` y `DELETE` a la app.

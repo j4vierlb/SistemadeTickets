@@ -13,11 +13,11 @@
 | Variables de entorno | `UPPER_SNAKE_CASE` | `DATABASE_URL`, `JWT_ACCESS_SECRET` |
 | Migraciones | timestamp + descripción | `1733750000000-create-users-table.ts` |
 
-Idioma: código, commits y nombres de ramas en **inglés**; documentación y textos de la interfaz en **español**.
+Idioma: código y nombres de ramas en **inglés**; descripciones de commits y Pull Requests, documentación y textos de la interfaz en **español**. El tipo del commit (`feat`, `fix`...) siempre va en inglés porque así lo define el estándar.
 
 ## Commits convencionales
 
-Formato: `tipo(alcance opcional): descripción en imperativo, en minúscula, sin punto final`
+Formato: `tipo(alcance opcional): descripción en español, en tercera persona o infinitivo, en minúscula y sin punto final`
 
 | Tipo | Cuándo |
 |---|---|
@@ -33,10 +33,10 @@ Formato: `tipo(alcance opcional): descripción en imperativo, en minúscula, sin
 Ejemplos:
 
 ```
-feat(tickets): add status transition validation
-fix(auth): revoke refresh token on logout
-docs: add data model ER diagram
-ci: cache npm dependencies in workflow
+feat(tickets): agrega validación de transiciones de estado
+fix(auth): revoca el refresh token al cerrar sesión
+docs: agrega diagrama ER del modelo de datos
+ci: cachea las dependencias de npm en el workflow
 ```
 
 Reglas: un commit = un cambio lógico; descripción de 72 caracteres o menos; nunca incluir secretos ni archivos `.env`.

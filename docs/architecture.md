@@ -60,8 +60,7 @@ helpdesk/
 │   │   ├── comments/
 │   │   ├── dashboard/
 │   │   └── health/
-│   ├── test/                 # tests e2e (Supertest)
-│   └── .env.example
+│   └── test/                 # tests e2e (Supertest), desde la Fase 3
 ├── frontend/                 # Angular (su propio package.json)
 │   └── src/app/
 │       ├── core/             # interceptors, guards, servicios globales
@@ -76,7 +75,7 @@ helpdesk/
 ├── docs/                     # arquitectura, modelo de datos, API, guías de estudio
 ├── docker-compose.yml        # desarrollo
 ├── docker-compose.prod.yml   # producción (Fase 5)
-├── .env.example
+├── .env.example              # variables de compose y backend (un solo .env en la raíz)
 ├── .gitignore
 └── README.md
 ```
