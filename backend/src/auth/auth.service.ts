@@ -49,10 +49,10 @@ export class AuthService implements OnModuleInit {
   }
 
   async register(dto: RegisterDto): Promise<User> {
-    const user = await this.users.create({
+    const user = await this.users.createUser({
       email: dto.email,
       fullName: dto.fullName,
-      passwordHash: await hash(dto.password),
+      password: dto.password,
       role: Role.USER, // never taken from the request
     });
     this.audit.log({ event: 'USER_REGISTERED', userId: user.id });

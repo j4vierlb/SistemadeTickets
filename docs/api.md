@@ -30,12 +30,12 @@ Política de contraseña: de 10 a 128 caracteres, con al menos una letra y un n�
 
 | Método | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|---|
-| GET | `/users` (`?role=`, paginado) | ADMIN | 200 | 403 |
+| GET | `/users` (`?role=`, `?q=`, paginado) | ADMIN | 200 | 403 |
 | POST | `/users` | ADMIN | 201 | 400, 409 |
 | GET | `/users/:id` | ADMIN | 200 | 404 |
-| PATCH | `/users/:id` (nombre, rol, `is_active`) | ADMIN | 200 | 400, 404 |
+| PATCH | `/users/:id` (nombre, rol, `isActive`) | ADMIN | 200 | 400, 404, 409 |
 
-No hay `DELETE`: los usuarios se desactivan con `PATCH`.
+No hay `DELETE`: los usuarios se desactivan con `PATCH`. Un ADMIN no puede cambiar su propio rol ni desactivarse (`409`), para no dejar el sistema sin administradores. Desactivar a alguien revoca sus sesiones. La respuesta nunca incluye el hash de la contraseña.
 
 ## Tickets
 
@@ -46,25 +46,30 @@ No hay `DELETE`: los usuarios se desactivan con `PATCH`.
 | GET | `/tickets/:id` | Creador, técnico asignado o ADMIN | 200 | 404 |
 | PATCH | `/tickets/:id` (título, descripción, categoría, prioridad) | Creador (solo título y descripción, solo en OPEN), técnico asignado o ADMIN | 200 | 400, 404, 409 |
 | PATCH | `/tickets/:id/status` | Técnico asignado o ADMIN; el creador solo RESOLVED→CLOSED | 200 (crea fila de historial) | 400, 404, 409 |
-| PATCH | `/tickets/:id/assignee` | ADMIN | 200 | 400 (no es técnico), 404 |
+| PATCH | `/tickets/:id/assignee` (`{ assignedToId: uuid \| null }`) | ADMIN | 200 | 400 (no es técnico activo), 404, 409 |
 | DELETE | `/tickets/:id` | ADMIN | 204 (borrado lógico) | 404 |
 | GET | `/tickets/:id/history` | Igual que el ticket | 200 | 404 |
 
-`GET /tickets` según rol: USER ve los que creó, TECHNICIAN los asignados a él, ADMIN todos.
-Query params: `page`, `limit` (con máximo), `q`, `status`, `priority`, `category`, `assignedTo`, `sort`.
+`GET /tickets` según rol: USER y TECHNICIAN ven los que crearon **o** les están asignados; ADMIN todos. Un ticket al que no se tiene acceso responde `404`, igual que uno inexistente. Un id mal formado responde `400`.
 
-Transiciones de estado válidas: `OPEN → IN_PROGRESS → RESOLVED → CLOSED`, y reabrir `RESOLVED → IN_PROGRESS`. Cualquier otra responde `409`.
+Query params: `page` (por defecto 1, máx. 10000), `limit` (por defecto 20, máx. 100), `q` (busca en título y descripción), `status`, `priority`, `category`, `assignedTo` (uuid), `unassigned=true`, `sort` (`createdAt`, `-createdAt`, `updatedAt`, `-updatedAt`, `priority`, `-priority`; por defecto `-createdAt`). Parámetros desconocidos responden `400`.
+
+Respuesta de lista: `{ "items": [...], "total": 42, "page": 1, "limit": 20 }`. Cada ticket incluye `createdBy` y `assignedTo` solo con `id` y `fullName`.
+
+Reglas de edición: el creador solo cambia título y descripción y solo mientras el ticket está `OPEN`; categoría y prioridad las cambian el técnico asignado o un ADMIN (`403` si no). Un ticket `CLOSED` no se modifica (`409`). Si el ticket cambió entre la lectura y la escritura, responde `409` y se reintenta.
+
+Transiciones de estado válidas: `OPEN → IN_PROGRESS → RESOLVED → CLOSED`, y reabrir `RESOLVED → IN_PROGRESS`. Cualquier otra responde `409`. Pasar a `IN_PROGRESS` exige que el ticket tenga técnico asignado. Quitar la asignación solo es posible con el ticket `OPEN`.
 
 ## Comments
 
 | Método | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|---|
 | GET | `/tickets/:id/comments` | Quien tenga acceso al ticket | 200 | 404 |
-| POST | `/tickets/:id/comments` | Quien tenga acceso al ticket | 201 | 400, 404 |
+| POST | `/tickets/:id/comments` (`{ body }`, 1–2000 caracteres) | Quien tenga acceso al ticket | 201 (el autor es siempre quien llama) | 400, 404, 409 (ticket cerrado) |
 
 ## Dashboard y salud
 
 | Método | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|---|
-| GET | `/dashboard/metrics` (por estado, por prioridad, tiempo promedio de resolución) | ADMIN (global), TECHNICIAN (sus tickets) | 200 | 403 para USER |
+| GET | `/dashboard/metrics` → `{ total, byStatus, byPriority, averageResolutionHours }` | ADMIN (global), TECHNICIAN (sus tickets) | 200 | 403 para USER |
 | GET | `/health` (fuera de `/api`, sin rate limit) | Público | 200 `{"status":"ok"}` | 503 (BD caída, sin detalles) |
