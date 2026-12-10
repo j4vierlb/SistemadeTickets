@@ -2,7 +2,7 @@
 
 Aplicación web para gestionar solicitudes de soporte informático: los usuarios crean tickets, los técnicos los atienden y los administradores supervisan todo el proceso.
 
-> Estado: en desarrollo. Fase 1 (diseño y pipeline base).
+> Estado: en desarrollo. Fases 1 (diseño y CI) y 2 (base de datos) completas.
 
 ## Stack previsto
 
@@ -12,9 +12,21 @@ Aplicación web para gestionar solicitudes de soporte informático: los usuarios
 - **Infraestructura:** Docker, Nginx, HTTPS con Let's Encrypt, Hetzner
 - **CI/CD:** GitHub Actions
 
+## Ejecutar la base de datos en local
+
+```bash
+cp .env.example .env            # reemplaza los valores "change-me"
+docker compose up -d --wait     # PostgreSQL con sus roles
+cd backend && npm ci
+npm run db:migrate              # esquema
+npm run db:seed                 # datos de prueba (solo desarrollo)
+```
+
 ## Documentación
 
 - [Arquitectura](docs/architecture.md)
 - [Modelo de datos](docs/data-model.md)
 - [API REST](docs/api.md)
 - [Convenciones](docs/conventions.md)
+- [Respaldos y restauración](docs/runbooks/backup-restore.md)
+- Resúmenes de cada fase: [docs/phases/](docs/phases/) · Guías de estudio: [docs/study-guides/](docs/study-guides/)
