@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+
+# Builds y artefactos
+dist/
+build/
+.angular/
+coverage/
+*.tsbuildinfo
+
+# Secretos: nunca se suben. Solo se versionan los .env.example
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Datos locales de Docker y respaldos
+pgdata/
+backups/
+*.sql.gz
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Mobile (Fase 7)
+android/app/build/
+ios/App/Pods/
