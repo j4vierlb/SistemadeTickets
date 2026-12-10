@@ -7,6 +7,9 @@
 #   RETENTION_DAYS  días que se conservan los respaldos     (por defecto 7)
 set -euo pipefail
 
+# Se ejecuta siempre desde la raíz del repo, sin importar desde dónde se llame.
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
