@@ -38,3 +38,4 @@ ios/App/Pods/
 # Herramientas de agentes (config local)
 .claude/
 *.dump
+.agents/
