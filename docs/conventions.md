@@ -1,0 +1,54 @@
+# Convenciones
+
+## Nombres
+
+| Elemento | Convención | Ejemplo |
+|---|---|---|
+| Archivos (backend y frontend) | `kebab-case` con sufijo de rol | `tickets.service.ts`, `create-ticket.dto.ts` |
+| Clases, interfaces, tipos, enums | `PascalCase` | `TicketsService`, `TicketStatus` |
+| Variables y funciones | `camelCase` | `assignedTo`, `findAllByUser()` |
+| Constantes y valores de enum | `UPPER_SNAKE_CASE` | `IN_PROGRESS`, `MAX_PAGE_SIZE` |
+| Tablas y columnas en BD | `snake_case`, tablas en plural | `ticket_status_history`, `created_by` |
+| Rutas REST | sustantivos en plural, `kebab-case`, sin verbos | `/tickets/:id/comments` |
+| Variables de entorno | `UPPER_SNAKE_CASE` | `DATABASE_URL`, `JWT_ACCESS_SECRET` |
+| Migraciones | timestamp + descripción | `1733750000000-create-users-table.ts` |
+
+Idioma: código, commits y nombres de ramas en **inglés**; documentación y textos de la interfaz en **español**.
+
+## Commits convencionales
+
+Formato: `tipo(alcance opcional): descripción en imperativo, en minúscula, sin punto final`
+
+| Tipo | Cuándo |
+|---|---|
+| `feat` | Funcionalidad nueva |
+| `fix` | Corrección de un error |
+| `docs` | Solo documentación |
+| `test` | Agregar o corregir tests |
+| `refactor` | Cambio interno sin alterar el comportamiento |
+| `chore` | Mantenimiento (dependencias, configuración) |
+| `ci` | Pipelines de GitHub Actions |
+| `build` | Docker, sistema de build |
+
+Ejemplos:
+
+```
+feat(tickets): add status transition validation
+fix(auth): revoke refresh token on logout
+docs: add data model ER diagram
+ci: cache npm dependencies in workflow
+```
+
+Reglas: un commit = un cambio lógico; descripción de 72 caracteres o menos; nunca incluir secretos ni archivos `.env`.
+
+## Ramas (GitHub Flow)
+
+- `main` está **protegida**: siempre desplegable, sin push directo. Solo entra código por Pull Request con CI en verde.
+- Cada cambio vive en una rama corta creada desde `main`, con el formato `tipo/descripcion-corta`:
+  `feat/ticket-crud`, `fix/login-lockout`, `docs/architecture`, `ci/base-pipeline`.
+- Flujo: rama → commits → Pull Request → CI pasa → merge con **squash** → se borra la rama.
+- Tags de versión (`v1.0.0`) solo cuando haya un despliegue que merezca marca.
+
+## Decisión tomada: GitHub Flow en vez de GitFlow
+
+GitFlow (con `develop`, `release/*`, `hotfix/*`) sirve para equipos con versiones que conviven. Aquí hay una sola persona y un solo entorno de producción, así que se descartó por exceso de ceremonia.
