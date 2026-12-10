@@ -1,0 +1,36 @@
+# Desarrollo. Producción usa docker-compose.prod.yml (Fase 5).
+name: helpdesk
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      # Superusuario: solo lo usa el script de inicialización, nunca la aplicación.
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:?define POSTGRES_SUPERUSER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?define POSTGRES_SUPERUSER_PASSWORD en .env}
+      POSTGRES_DB: ${DB_NAME:?define DB_NAME en .env}
+      DB_MIGRATOR_USER: ${DB_MIGRATOR_USER:?define DB_MIGRATOR_USER en .env}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?define DB_MIGRATOR_PASSWORD en .env}
+      DB_APP_USER: ${DB_APP_USER:?define DB_APP_USER en .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?define DB_APP_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    # Solo loopback: accesible desde tu máquina, nunca desde la red ni internet.
+    # En producción este bloque no existe: la BD solo se ve dentro de la red de Docker.
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    networks:
+      - db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+
+networks:
+  db-net:

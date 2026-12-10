@@ -34,3 +34,7 @@ Thumbs.db
 # Mobile (Fase 7)
 android/app/build/
 ios/App/Pods/
+
+# Herramientas de agentes (config local)
+.claude/
+*.dump
