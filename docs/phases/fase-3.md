@@ -1,6 +1,6 @@
 # Fase 3 · Backend seguro
 
-> Estado: **en curso**. Parte 3a (fundamentos y autenticación) lista. La parte 3b (autorización por rol, tickets, comentarios, métricas, tabla OWASP y guía de estudio) se documenta al cerrar la fase.
+> Estado: **completa** (pendiente de aprobación). 3a: fundamentos y autenticación. 3b: autorización por rol y propiedad, tickets, comentarios, usuarios, métricas, revisión OWASP y guía de estudio.
 
 ## Parte 3a: fundamentos de seguridad y autenticación
 
@@ -43,11 +43,51 @@
 | Health check | Consulta propia a la BD | `@nestjs/terminus` | Una dependencia menos y no filtra detalles de error |
 | Validación de entorno | Al arrancar la app (`load`) | `validate` de ConfigModule | `validate` lee `process.env` al importar el archivo; los tests y el arranque necesitan hacerlo al crear la app |
 
-### Pendiente en la parte 3b
-- Usuarios (ADMIN), tickets, comentarios y dashboard con control de acceso por rol y por propiedad (IDOR/BOLA).
-- Pruebas de autorización negativas.
-- Tabla de revisión OWASP Top 10 y API Security Top 10.
-- Guía de estudio de la fase.
+## Parte 3b: autorización, tickets y métricas
+
+### Qué se hizo
+
+| Requisito | Resultado | Dónde |
+|---|---|---|
+| Autenticación por defecto | Tres guards globales en orden: rate limit → JWT → roles. Toda ruta exige sesión salvo `@Public()` | `common/guards/`, `app.module.ts`, `auth.module.ts` |
+| Usuario leído de la BD en cada petición | Cambiar un rol o desactivar una cuenta surte efecto de inmediato | `jwt-auth.guard.ts` |
+| Roles | `@Roles(ADMIN)` en usuarios, asignación y borrado; `@Roles(ADMIN, TECHNICIAN)` en el dashboard | controladores |
+| Acceso por propiedad (anti-IDOR) | El filtro "creado por mí o asignado a mí" va **dentro** de la consulta; un ticket ajeno es 404 idéntico a uno inexistente | `tickets.service.ts` (`scopedQuery`), `ticket-access.ts` |
+| Flujo de estados | `OPEN → IN_PROGRESS → RESOLVED → CLOSED`, y reabrir `RESOLVED → IN_PROGRESS`. Iniciar exige técnico asignado. `CLOSED` queda congelado | `ticket-workflow.ts` |
+| Concurrencia optimista | `UPDATE ... WHERE id AND status = <lo que leí>`; si no afecta 1 fila, 409. Cambio de estado e historial van en una transacción | `changeStatus` |
+| Historial | Fila de creación al crear el ticket y una por cada cambio; la BD impide modificarla | `tickets.service.ts`, migración |
+| Usuarios (ADMIN) | Crear, listar, ver, editar rol/nombre/activo. Nadie puede cambiar su propio rol ni desactivarse (409). Desactivar revoca sus refresh tokens | `users/` |
+| Comentarios | Los ve y crea quien ve el ticket; el autor siempre es el que llama; un ticket cerrado no admite más (409) | `comments/` |
+| Dashboard | Total, por estado, por prioridad y horas promedio de resolución, calculado en SQL. ADMIN: global. TECHNICIAN: solo sus asignados | `dashboard/` |
+| Listados | Paginación acotada, filtros (`status`, `priority`, `category`, `assignedTo`, `unassigned`), búsqueda `q` con comodines escapados, orden por lista blanca (la prioridad ordena por gravedad, no alfabéticamente) | `list-tickets-query.dto.ts`, `tickets.service.ts` |
+| Asignación | Solo ADMIN, solo a técnicos activos; quitar la asignación solo si está `OPEN` | `assign` |
+| Borrado de tickets | Borrado lógico, solo ADMIN | `remove` |
+
+### Pruebas (219 en total)
+- **44 unitarias:** las 37 de 3a más las reglas puras de flujo de estados (todas las 16 combinaciones) y de acceso.
+- **175 de integración** (128 nuevas en 3b), contra Postgres real:
+  - `authorization.e2e-spec.ts` (54): matriz 401 sin token en cada ruta, restricciones por rol, IDOR (ajeno = inexistente), visibilidad por rol, escalada del creador, técnicos, asignación masiva (`role`, `createdById`...), ids mal formados, historial inmutable.
+  - `tickets.e2e-spec.ts`: flujo completo, ticket cerrado congelado, reglas de asignación, borrado lógico, paginación/filtros/búsqueda/inyección/orden, comentarios y la prueba de lectura obsoleta.
+  - `users-dashboard.e2e-spec.ts`: administración de usuarios, autoprotección del ADMIN, métricas por rol.
+- **Pruebas de mutación manuales:** se rompió a propósito cada defensa clave y se verificó que alguna prueba fallara (tabla en `docs/security.md`). Detectó que la prueba de concurrencia no protegía nada; se corrigió.
+
+### Decisiones tomadas
+
+| Decisión | Elegido | Alternativa | Motivo |
+|---|---|---|---|
+| Ticket ajeno | 404 | 403 | No confirma que el id exista |
+| Propiedad | En la consulta SQL | Cargar y comparar en código | Un olvido no filtra datos; el ticket ajeno nunca sale de la BD |
+| Rol insuficiente | 403 | 404 | La ruta existe y es pública en la documentación; no hay nada que ocultar |
+| Estado inválido | 409 | 400 | La petición es válida, el recurso está en otro estado |
+| Concurrencia | `UPDATE` condicional | Bloqueo de fila (`FOR UPDATE`) o columna de versión | Sin bloqueos; suficiente para este volumen |
+| Creador del ticket | Solo edita título/descripción en `OPEN` y solo puede cerrar | Control total sobre su ticket | Evita que el solicitante se salte al soporte (cambie prioridad o estado) |
+| TECHNICIAN en el listado | Ve asignados **y** creados por él | Solo asignados | Un técnico también puede abrir tickets como cualquiera |
+| Dashboard del técnico | Solo asignados | También creados | La métrica mide su carga de trabajo |
+| Usuarios | Sin `DELETE`; se desactivan | Borrado físico | Conserva la autoría de tickets, comentarios e historial |
+
+### Deuda técnica conocida (además de la de 3a)
+- Si a un técnico se le cambia el rol o se desactiva, sus tickets siguen asignados a él hasta que un ADMIN los reasigne.
+- Los comentarios se limitan a 500 por ticket en lugar de paginarse.
 
 ### Deuda técnica conocida
 - Los refresh tokens vencidos o revocados no se borran de la tabla. Se limpiará con una tarea programada (mejora futura).
