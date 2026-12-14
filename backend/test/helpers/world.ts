@@ -79,6 +79,8 @@ export function as(world: World, who: Person | null) {
       auth(request(server).post(url).send(body)),
     patch: (url: string, body?: object) =>
       auth(request(server).patch(url).send(body)),
+    put: (url: string, body?: object) =>
+      auth(request(server).put(url).send(body)),
     delete: (url: string) => auth(request(server).delete(url)),
   };
 }

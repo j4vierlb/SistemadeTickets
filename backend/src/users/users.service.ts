@@ -146,10 +146,7 @@ export class UsersService {
 
     if (dto.isActive === false) {
       // End the user's sessions now: their refresh tokens could otherwise outlive the deactivation.
-      await this.refreshTokens.update(
-        { userId: id, revokedAt: IsNull() },
-        { revokedAt: new Date() },
-      );
+      await this.revokeSessions(id);
     }
     this.audit.log({
       event: changesRole ? 'ROLE_CHANGED' : 'USER_UPDATED',
@@ -159,6 +156,49 @@ export class UsersService {
       ...(changesRole && { from: user.role, to: dto.role }),
     });
     return this.getById(id);
+  }
+
+  /** Stores a new password, clears any lockout and ends every session, all or nothing. */
+  async setPassword(id: string, password: string): Promise<void> {
+    const passwordHash = await hash(password);
+    await this.users.manager.transaction(async (manager) => {
+      await manager.update(User, id, {
+        passwordHash,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      });
+      await this.revokeSessions(id, manager.getRepository(RefreshToken));
+    });
+  }
+
+  async resetPasswordByAdmin(
+    id: string,
+    password: string,
+    actor: AuthUser,
+  ): Promise<void> {
+    if (id === actor.id) {
+      // Otherwise a stolen access token could take over the account without knowing the password.
+      throw new ConflictException(
+        'Para cambiar tu propia contraseña usa /auth/password',
+      );
+    }
+    await this.getById(id);
+    await this.setPassword(id, password);
+    this.audit.log({
+      event: 'PASSWORD_RESET_BY_ADMIN',
+      actorId: actor.id,
+      userId: id,
+    });
+  }
+
+  async revokeSessions(
+    userId: string,
+    tokens: Repository<RefreshToken> = this.refreshTokens,
+  ): Promise<void> {
+    await tokens.update(
+      { userId, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
   }
 
   /**

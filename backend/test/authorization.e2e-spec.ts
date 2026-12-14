@@ -46,6 +46,8 @@ describe('Authorization (e2e)', () => {
       ['PATCH', `/api/users/${randomUuid}`, {}],
       ['GET', '/api/dashboard/metrics'],
       ['GET', '/api/auth/me'],
+      ['PUT', '/api/auth/password', {}],
+      ['PUT', `/api/users/${randomUuid}/password`, {}],
     ];
 
     it.each(routes)('%s %s answers 401', async (method, url, body) => {
@@ -54,6 +56,7 @@ describe('Authorization (e2e)', () => {
         GET: () => client.get(url),
         POST: () => client.post(url, body),
         PATCH: () => client.patch(url, body),
+        PUT: () => client.put(url, body),
         DELETE: () => client.delete(url),
       }[method]!;
       await call().expect(401);

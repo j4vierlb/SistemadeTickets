@@ -23,6 +23,7 @@
     "db:migration:generate": "nest build && node --env-file-if-exists=../.env node_modules/typeorm/cli.js migration:generate --esm -p -d dist/database/data-source.js",
     "db:migrate": "nest build && node --env-file-if-exists=../.env node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "db:revert": "nest build && node --env-file-if-exists=../.env node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js",
+    "db:create-admin": "nest build && node --env-file-if-exists=../.env dist/database/create-admin.js",
     "db:seed": "nest build && node --env-file-if-exists=../.env dist/database/seeds/seed.js",
     "db:test:setup": "../docker/scripts/create-test-db.sh && DB_NAME=helpdesk_test npm run db:migrate"
   },

@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import type { Env } from '../config/env.validation.js';
 import type { User } from '../users/user.entity.js';
 import { REFRESH_COOKIE, REFRESH_COOKIE_PATH } from './auth.constants.js';
 import { AuthService, type Session } from './auth.service.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 
@@ -88,6 +90,21 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;
+  }
+
+  @ApiBearerAuth()
+  @Put('password')
+  @Throttle({ default: { limit: 5, ttl: MINUTE } })
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.respondWithSession(
+      response,
+      await this.auth.changePassword(user.id, dto, request.ip),
+    );
   }
 
   private respondWithSession(response: Response, session: Session) {
