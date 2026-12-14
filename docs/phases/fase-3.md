@@ -1,6 +1,6 @@
 # Fase 3 · Backend seguro
 
-> Estado: **completa** (pendiente de aprobación). 3a: fundamentos y autenticación. 3b: autorización por rol y propiedad, tickets, comentarios, usuarios, métricas, revisión OWASP y guía de estudio.
+> Estado: **completa** (pendiente de aprobación). 3a: fundamentos y autenticación. 3b: autorización por rol y propiedad, tickets, comentarios, usuarios, métricas, revisión OWASP y guía de estudio. 3c: contraseñas y primer administrador.
 
 ## Parte 3a: fundamentos de seguridad y autenticación
 
@@ -93,3 +93,13 @@
 - Los refresh tokens vencidos o revocados no se borran de la tabla. Se limpiará con una tarea programada (mejora futura).
 - Dos pestañas del navegador que renueven el token a la vez pueden provocar un falso positivo de "reuso". El frontend (Fase 4) debe serializar la renovación.
 - Los logs de errores 500 incluyen el stack trace en el servidor (necesario para depurar); la redacción solo enmascara claves conocidas, no texto libre.
+
+## Parte 3c: contraseñas y primer administrador
+
+| Requisito | Resultado | Dónde |
+|---|---|---|
+| Primer ADMIN | Comando de servidor `db:create-admin`; no hay endpoint. No modifica cuentas existentes | `database/create-admin.ts`, `users/create-admin.ts` |
+| Cambiar mi contraseña | `PUT /auth/password`: exige la actual, cierra las demás sesiones | `auth/auth.service.ts` |
+| Restablecer la de otro | `PUT /users/:id/password`, solo ADMIN; cierra sus sesiones y levanta el bloqueo | `users/users.service.ts` |
+
+Pruebas tras esta parte: 44 unitarias y 186 de integración.

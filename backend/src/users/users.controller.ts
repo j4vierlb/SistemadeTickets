@@ -2,10 +2,12 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -15,6 +17,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import type { Page } from '../common/dto/pagination-query.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { ListUsersQueryDto } from './dto/list-users-query.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { Role } from './role.enum.js';
 import { UsersService, toUserView, type UserView } from './users.service.js';
@@ -52,5 +55,15 @@ export class UsersController {
     @CurrentUser() actor: AuthUser,
   ): Promise<UserView> {
     return toUserView(await this.users.update(id, dto, actor));
+  }
+
+  @Put(':id/password')
+  @HttpCode(204)
+  resetPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResetPasswordDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<void> {
+    return this.users.resetPasswordByAdmin(id, dto.password, actor);
   }
 }

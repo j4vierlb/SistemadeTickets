@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   type OnModuleInit,
@@ -13,6 +14,7 @@ import type { Env } from '../config/env.validation.js';
 import { Role } from '../users/role.enum.js';
 import type { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
+import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import { RefreshToken } from './refresh-token.entity.js';
@@ -28,6 +30,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const INVALID_CREDENTIALS =
   'Credenciales inválidas o cuenta bloqueada temporalmente';
 const INVALID_REFRESH = 'Sesión inválida o expirada';
+const INVALID_CURRENT_PASSWORD =
+  'La contraseña actual es incorrecta o la cuenta está bloqueada temporalmente';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -82,6 +86,40 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
+   * Ends every session of the user and returns a fresh one for the caller.
+   * A wrong current password answers 400, not 401: the access token is fine,
+   * and a 401 would make the client try to renew it.
+   */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    ip: string | undefined,
+  ): Promise<Session> {
+    const user = await this.users.findActiveById(userId);
+    if (!user) throw new UnauthorizedException(INVALID_REFRESH);
+
+    const passwordOk = await verify(
+      user.passwordHash,
+      dto.currentPassword,
+    ).catch(() => false);
+    const locked = !!user.lockedUntil && user.lockedUntil > new Date();
+    if (!passwordOk || locked) {
+      // Same lockout as login: a stolen access token must not allow guessing the password.
+      await this.onLoginFailure(user, passwordOk, locked, ip);
+      throw new BadRequestException(INVALID_CURRENT_PASSWORD);
+    }
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        'La contraseña nueva debe ser distinta de la actual',
+      );
+    }
+
+    await this.users.setPassword(user.id, dto.newPassword);
+    this.audit.log({ event: 'PASSWORD_CHANGED', userId: user.id, ip });
+    return this.issueSession(user);
+  }
+
+  /**
    * Rotates the refresh token: each one is single-use. Presenting one that was
    * already used means it was probably stolen, so every session of that user is revoked.
    */
@@ -101,7 +139,7 @@ export class AuthService implements OnModuleInit {
           { revokedAt: new Date() },
         );
     if (claimed.affected !== 1) {
-      await this.revokeAllFor(stored.userId);
+      await this.users.revokeSessions(stored.userId);
       this.audit.warn({ event: 'REFRESH_TOKEN_REUSE', userId: stored.userId });
       throw new UnauthorizedException(INVALID_REFRESH);
     }
@@ -165,12 +203,5 @@ export class AuthService implements OnModuleInit {
       }
     }
     this.audit.warn({ event: 'LOGIN_FAILED', userId: user?.id, ip });
-  }
-
-  private async revokeAllFor(userId: string): Promise<void> {
-    await this.refreshTokens.update(
-      { userId, revokedAt: IsNull() },
-      { revokedAt: new Date() },
-    );
   }
 }

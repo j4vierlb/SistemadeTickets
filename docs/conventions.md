@@ -13,7 +13,7 @@
 | Variables de entorno | `UPPER_SNAKE_CASE` | `DATABASE_URL`, `JWT_ACCESS_SECRET` |
 | Migraciones | timestamp + descripción | `1733750000000-create-users-table.ts` |
 
-Idioma: código y nombres de ramas en **inglés**; descripciones de commits y Pull Requests, documentación y textos de la interfaz en **español**. El tipo del commit (`feat`, `fix`...) siempre va en inglés porque así lo define el estándar.
+Idioma: código en **inglés**; descripciones de commits y Pull Requests, documentación y textos de la interfaz en **español**. El tipo del commit (`feat`, `fix`...) siempre va en inglés porque así lo define el estándar.
 
 ## Commits convencionales
 
@@ -41,17 +41,17 @@ ci: cachea las dependencias de npm en el workflow
 
 Reglas: un commit = un cambio lógico; descripción de 72 caracteres o menos; nunca incluir secretos ni archivos `.env`.
 
-## Ramas (GitHub Flow)
+## Ramas
 
 - `main` está **protegida**: siempre desplegable, sin push directo. Solo entra código por Pull Request con CI en verde.
-- Cada cambio vive en una rama corta creada desde `main`, con el formato `tipo/descripcion-corta`:
-  `feat/ticket-crud`, `fix/login-lockout`, `docs/architecture`, `ci/base-pipeline`.
-- Flujo: rama → commits → Pull Request → CI pasa → merge con **squash** → se borra la rama.
+- Se trabaja en una única rama, `javier`. No se crean ramas por cambio.
+- Flujo: commits en `javier` → Pull Request a `main` → CI pasa → revisión → merge con **squash**.
+- Después de cada merge, `javier` se sincroniza con `main` antes del siguiente cambio.
 - Tags de versión (`v1.0.0`) solo cuando haya un despliegue que merezca marca.
 
-## Decisión tomada: GitHub Flow en vez de GitFlow
+## Decisión tomada: sin GitFlow
 
-GitFlow (con `develop`, `release/*`, `hotfix/*`) sirve para equipos con versiones que conviven. Aquí hay una sola persona y un solo entorno de producción, así que se descartó por exceso de ceremonia.
+GitFlow (con `develop`, `release/*`, `hotfix/*`) sirve para equipos con versiones que conviven. Aquí hay una sola persona y un solo entorno de producción, así que basta con una rama de trabajo y `main`.
 
 ## Notas técnicas del backend (NestJS 12)
 

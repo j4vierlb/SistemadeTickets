@@ -21,8 +21,11 @@ Recursos ajenos a los que el usuario no tiene acceso responden `404` (no `403`),
 | POST | `/auth/refresh` | Cookie de refresh (20 por minuto) | 200 (rota el refresh: el anterior queda inutilizable) | 401, 429 |
 | POST | `/auth/logout` | Cookie de refresh, sin access token | 204 (revoca el refresh; idempotente) | — |
 | GET | `/auth/me` | Autenticado | 200 | 401 |
+| PUT | `/auth/password` (`{ currentPassword, newPassword }`, 5 por minuto) | Autenticado | 200 (igual que login: sesión nueva) | 400, 401, 429 |
 
 Registro público (decidido): cualquier persona puede crear su cuenta. El rol es siempre `USER`, lo fija el servidor (enviar `role` en el body responde `400`) y la ruta lleva rate limit estricto.
+
+Cambiar la contraseña cierra todas las sesiones y devuelve una nueva a quien la cambió. Una contraseña actual incorrecta responde `400` (no `401`, para que el cliente no intente renovar el token) y cuenta para el bloqueo de la cuenta. La nueva debe ser distinta de la actual. Los access tokens ya emitidos siguen valiendo hasta expirar (15 min como máximo).
 
 Política de contraseña: de 10 a 128 caracteres, con al menos una letra y un número. Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Reusar un refresh token ya utilizado se trata como robo y revoca todas las sesiones de ese usuario.
 
@@ -34,6 +37,11 @@ Política de contraseña: de 10 a 128 caracteres, con al menos una letra y un n�
 | POST | `/users` | ADMIN | 201 | 400, 409 |
 | GET | `/users/:id` | ADMIN | 200 | 404 |
 | PATCH | `/users/:id` (nombre, rol, `isActive`) | ADMIN | 200 | 400, 404, 409 |
+| PUT | `/users/:id/password` (`{ password }`) | ADMIN | 204 | 400, 404, 409 (la propia cuenta) |
+
+Restablecer la contraseña de otra persona cierra sus sesiones y levanta el bloqueo. El ADMIN cambia la suya en `/auth/password`, que exige la actual.
+
+El primer ADMIN no se crea por la API, sino con un comando en el servidor (ver el [README](../README.md#primer-administrador)).
 
 No hay `DELETE`: los usuarios se desactivan con `PATCH`. Un ADMIN no puede cambiar su propio rol ni desactivarse (`409`), para no dejar el sistema sin administradores. Desactivar a alguien revoca sus sesiones. La respuesta nunca incluye el hash de la contraseña.
 
