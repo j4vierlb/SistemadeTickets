@@ -14,7 +14,7 @@ Estado: Fase 3 (backend). Las filas de infraestructura (TLS, firewall, escaneo d
 | A04 | Diseño inseguro | Modelo de amenazas simple desde la Fase 1; máquina de estados explícita; roles mínimos en BD; regla de negocio en el servidor, nunca en el cliente | `docs/architecture.md`, `ticket-workflow.ts` | `ticket-workflow.spec.ts`, `tickets.e2e-spec.ts` |
 | A05 | Configuración incorrecta | Helmet; CORS con lista blanca; Swagger apagado en producción; la app **no arranca** con configuración insegura en producción; errores genéricos | `app.setup.ts`, `config/env.validation.ts`, `common/filters/` | `security.e2e-spec.ts` |
 | A06 | Componentes vulnerables | `npm audit` y Trivy en CI (Fase 6); Dependabot | Fase 6 | pendiente |
-| A07 | Fallos de identificación y autenticación | Bloqueo tras 5 intentos; respuesta idéntica para correo inexistente (y mismo tiempo); rotación de refresh con detección de reuso; límite de peticiones en login | `auth/`, `users.service.ts` | `auth.e2e-spec.ts`, `throttling.e2e-spec.ts` |
+| A07 | Fallos de identificación y autenticación | Bloqueo tras 5 intentos; respuesta idéntica para correo inexistente (y mismo tiempo); rotación de refresh con detección de reuso; límite de peticiones en login; cambiar la contraseña exige la actual, cuenta para el bloqueo y cierra las demás sesiones | `auth/`, `users.service.ts` | `auth.e2e-spec.ts`, `throttling.e2e-spec.ts`, `passwords.e2e-spec.ts` |
 | A08 | Fallos de integridad de software y datos | `package-lock.json` con instalación `npm ci`; historial de estados de solo inserción (la BD lo impide); firma y verificación de imágenes en Fase 6 | migración `RestrictHistoryWrites` | `tickets.e2e-spec.ts` (historial inmutable) |
 | A09 | Fallos de registro y monitoreo | Logs JSON con redacción; eventos de auditoría (`LOGIN_FAILED`, `ACCOUNT_LOCKED`, `REFRESH_TOKEN_REUSE`, `ACCESS_DENIED`, `TICKET_ASSIGNED`, `USER_UPDATED`...) sin datos sensibles | `common/middleware/`, servicios | revisión manual |
 | A10 | SSRF | El backend no hace peticiones salientes a URLs del usuario | — | no aplica |
@@ -50,11 +50,21 @@ Un test que pasa no demuestra que proteja. Se aplicaron **mutaciones manuales**:
 
 La última fila es la lección: la prueba "dos cambios simultáneos" parecía cubrir la concurrencia, pero la segunda petición fallaba antes por la validación de transición, sin llegar a ejecutar el `UPDATE` condicional. La prueba nueva simula una lectura obsoleta de forma determinista.
 
+Mutaciones sobre la gestión de contraseñas:
+
+| Mutación | Resultado |
+|---|---|
+| No cerrar las sesiones al cambiar la contraseña | 2 fallan |
+| Permitir que un ADMIN restablezca la suya sin la actual | 1 falla |
+| Ignorar el bloqueo al cambiar la contraseña | 1 falla |
+
 ## Riesgos conocidos y aceptados
 
 | Riesgo | Por qué se acepta / cuándo se resuelve |
 |---|---|
 | Un atacante puede bloquear 15 min la cuenta de otra persona fallando su contraseña | Es temporal, hay límite por IP y evita fuerza bruta. Alternativa (CAPTCHA, bloqueo por IP+cuenta) fuera del alcance del MVP |
+| Tras cambiar o restablecer una contraseña, un access token ya emitido sigue valiendo hasta 15 min | Los refresh tokens se revocan al instante. Para cortar también el acceso vigente, el ADMIN puede desactivar la cuenta |
+| No hay recuperación de contraseña por correo | Requiere un servicio de email, fuera del MVP. Un ADMIN la restablece |
 | Los refresh tokens vencidos no se purgan | Tarea programada futura; no afecta la seguridad, solo el tamaño de la tabla |
 | Dos pestañas que renuevan el token a la vez pueden disparar el falso positivo de reuso | El frontend (Fase 4) serializa la renovación |
 | Cambiar el rol de un técnico a otro rol, o desactivarlo, deja sus tickets asignados | Un ADMIN puede reasignarlos; `canManage` ya no le da poder si dejó de ser técnico. Mejora futura: aviso o reasignación automática |
